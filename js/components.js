@@ -109,6 +109,113 @@ export function makeEnvironment(renderer, texture) {
 }
 
 /**
+ * <a-entity price-tag="name: Sofa; price: €749"> – a white label that always faces the customer.
+ * It keeps the same size on the screen, so it can be read from near and from far.
+ */
+AFRAME.registerComponent('price-tag', {
+  schema: { name: { type: 'string' }, price: { type: 'string' } },
+  init() {
+    const { name, price } = this.data;
+    const font = (weight, size) => `${weight} ${size}px -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif`;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    ctx.font = font(600, 60);
+    const nameWidth = ctx.measureText(name).width;
+    ctx.font = font(700, 92);
+    const width = Math.ceil(Math.max(nameWidth, ctx.measureText(price).width)) + 72;
+    canvas.width = width;
+    canvas.height = 262;
+    // A solid background with a dark edge: readable in front of any wall or furniture.
+    ctx.beginPath();
+    ctx.roundRect(4, 4, width - 8, 216, 30);
+    ctx.moveTo(width / 2 - 30, 219); ctx.lineTo(width / 2, 256); ctx.lineTo(width / 2 + 30, 219);
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = '#1d2523';
+    ctx.lineWidth = 7;
+    ctx.stroke();
+    ctx.fill();
+    ctx.fillStyle = '#1d2523';
+    ctx.font = font(600, 60);
+    ctx.fillText(name, 36, 80);
+    ctx.font = font(700, 92);
+    ctx.fillText(price, 34, 180);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 4;
+    this.height = canvas.height;
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(width, canvas.height).translate(0, canvas.height / 2, 0),
+      new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false }),
+    );
+    this.el.setObject3D('mesh', mesh);
+    this.here = new THREE.Vector3();
+    this.eye = new THREE.Vector3();
+    this.view = new THREE.Vector3();
+  },
+  tick() {
+    const { camera } = this.el.sceneEl;
+    if (!camera) return;
+    const { object3D } = this.el;
+    // Parallel to the screen, so a label near the edge is not stretched.
+    camera.getWorldDirection(this.view);
+    object3D.rotation.y = Math.atan2(-this.view.x, -this.view.z);
+    object3D.getWorldPosition(this.here);
+    const depth = this.here.sub(camera.getWorldPosition(this.eye)).dot(this.view);
+    // 58 px high up to 4.5 m away; further away it gets smaller like everything else.
+    const metresPerPixel = (2 * THREE.MathUtils.clamp(depth, 0.5, 4.5) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / window.innerHeight;
+    object3D.scale.setScalar((58 * metresPerPixel) / this.height);
+  },
+});
+
+/** <a-entity size-lines="width: 1.8; depth: 0.8; height: 0.7"> – measurements drawn around a product, in metres. */
+AFRAME.registerComponent('size-lines', {
+  schema: { width: { default: 1 }, depth: { default: 1 }, height: { default: 1 } },
+  update() {
+    const { width: w, depth: d, height: h } = this.data;
+    const group = new THREE.Group();
+    const gap = 0.09;
+    // Each line: middle point, length, axis, and how far its label stands away from the furniture.
+    this.line(group, [0, 0.012, d / 2 + gap], w, 'x', [0, 0.05, 0.12]);
+    this.line(group, [w / 2 + gap, 0.012, 0], d, 'z', [0.14, 0.05, 0]);
+    this.line(group, [-w / 2 - gap, h / 2, d / 2], h, 'y', [-0.06, 0, 0]);
+    this.el.setObject3D('lines', group);
+  },
+  line(group, [x, y, z], length, axis, [lx, ly, lz]) {
+    const red = new THREE.MeshBasicMaterial({ color: '#b8431c', toneMapped: false });
+    const box = (sx, sy, sz, px, py, pz) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), red);
+      mesh.position.set(px, py, pz);
+      group.add(mesh);
+    };
+    const thick = 0.014;
+    const along = (value) => ['x', 'y', 'z'].map((name) => (name === axis ? value : thick));
+    box(...along(length), x, y, z);
+    const across = axis === 'x' ? [thick, thick, 0.09] : [0.09, thick, thick];
+    [-1, 1].forEach((side) => box(...across, x + (axis === 'x' ? (side * length) / 2 : 0), y + (axis === 'y' ? (side * length) / 2 : 0), z + (axis === 'z' ? (side * length) / 2 : 0)));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 300; canvas.height = 112;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#b8431c';
+    ctx.beginPath(); ctx.roundRect(0, 0, 300, 112, 30); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = '700 68px -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${Math.round(length * 100)} cm`, 150, 60);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    // Drawn over the furniture (no depth test), so a label is never hidden behind it.
+    const label = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, toneMapped: false }));
+    label.scale.set(0.36, 0.134, 1);
+    label.position.set(x + lx, y + ly, z + lz);
+    label.renderOrder = 5;
+    group.add(label);
+  },
+  remove() { this.el.removeObject3D('lines'); },
+});
+
+/**
  * Walks the camera rig along the route.
  * While walking the customer can still look around freely.
  */
@@ -118,6 +225,7 @@ AFRAME.registerComponent('path-walker', {
     this.distance = 0;
     this.targetYaw = 0;
     this.turning = false;
+    this.jump = false; // set by the customer: go straight to the next stop, without walking
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   },
 
@@ -171,7 +279,7 @@ AFRAME.registerComponent('path-walker', {
     const length = Math.abs(to - from);
     const look = new THREE.Vector2(...stop.look);
 
-    if (instant || this.reducedMotion.matches || length < 0.01) {
+    if (instant || this.jump || this.reducedMotion.matches || length < 0.01) {
       this.move = null;
       this.distance = to;
       this.place();
@@ -184,6 +292,16 @@ AFRAME.registerComponent('path-walker', {
       this.move = { from, to, length, look, duration, time: 0, resolve };
       this.turning = true;
     });
+  },
+
+  /** Turns the customer towards a point, for example when they lost the furniture. */
+  face([x, z]) {
+    const camera = this.el.querySelector('[camera]').object3D;
+    this.cameraYaw = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ').y;
+    const { position, rotation } = this.el.object3D;
+    this.targetYaw = this.yawTowards(new THREE.Vector2(position.x, position.z), new THREE.Vector2(x, z));
+    if (this.jump || this.reducedMotion.matches) rotation.y = this.targetYaw;
+    else this.turning = true;
   },
 
   /** Stops walking and turning at once. */

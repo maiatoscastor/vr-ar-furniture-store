@@ -19,7 +19,7 @@ function entity(parent, components = {}, className = '') {
   return el;
 }
 
-/** Draws on a canvas and returns it as a texture. Used for signs, price tags and arrows. */
+/** Draws on a canvas and returns it as a texture. Used for signs, prints and arrows. */
 function drawTexture(width, height, draw) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -157,8 +157,8 @@ function buildSigns(root) {
     });
     const face = new THREE.MeshBasicMaterial({ map, toneMapped: false });
     const side = new THREE.MeshStandardMaterial({ color: INK });
-    addMesh(root, 'mesh', new THREE.BoxGeometry(1.6, 0.4, 0.04), [side, side, side, side, face, side]).position.set(x, 2.62, z);
-    [-0.6, 0.6].forEach((dx) => addMesh(root, 'mesh', new THREE.CylinderGeometry(0.006, 0.006, 0.28), side).position.set(x + dx, 2.96, z));
+    addMesh(root, 'mesh', new THREE.BoxGeometry(1.6, 0.4, 0.04), [side, side, side, side, face, side]).position.set(x, 2.36, z);
+    [-0.6, 0.6].forEach((dx) => addMesh(root, 'mesh', new THREE.CylinderGeometry(0.006, 0.006, 0.54), side).position.set(x + dx, 2.83, z));
   });
 }
 
@@ -236,23 +236,6 @@ function buildCounter(root) {
   target.dataset.checkout = 'true';
 }
 
-function priceTag(product) {
-  const map = drawTexture(512, 300, (ctx, w) => {
-    ctx.fillStyle = '#fff';
-    ctx.beginPath(); ctx.roundRect(0, 0, w, 256, 26); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(w / 2 - 30, 254); ctx.lineTo(w / 2, 296); ctx.lineTo(w / 2 + 30, 254); ctx.fill();
-    ctx.fillStyle = INK;
-    ctx.font = `500 46px ${FONT}`;
-    ctx.fillText(product.name, 34, 74, w - 68);
-    ctx.font = `700 128px ${FONT}`;
-    ctx.fillText(formatPrice(product.price), 30, 212, w - 60);
-  });
-  return new THREE.Mesh(
-    new THREE.PlaneGeometry(0.5, 0.293),
-    new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false }),
-  );
-}
-
 /** Puts every product and decoration item in place. Returns one promise per 3D model. */
 function buildFurniture(root) {
   const loading = [];
@@ -278,8 +261,8 @@ function buildFurniture(root) {
     target.dataset.product = id;
 
     if (tag) {
-      const label = entity(root, { position: { x, y: h + 0.24, z: z + Math.min(d / 2, 0.3) } }, 'tappable');
-      label.setObject3D('mesh', priceTag(product));
+      const label = entity(root, { position: { x, y: h + 0.04, z: z + Math.min(d / 2, 0.3) } }, 'tappable');
+      label.setAttribute('price-tag', { name: product.name, price: formatPrice(product.price) });
       label.dataset.product = id;
     }
   });
