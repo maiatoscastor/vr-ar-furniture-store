@@ -112,7 +112,7 @@ button:focus-visible, .map-stop:focus-visible { outline: 3px solid var(--accent)
 .product-row-name .muted { font-weight: 400; }
 .view { padding: 9px 12px; border-radius: 10px; background: var(--accent); color: #fff; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .walk { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
-#product-panel .walk { grid-template-columns: 1fr 1fr; }
+#product-panel .walk, #video-panel .walk { grid-template-columns: 1fr 1fr; }
 .product-head, .product-size { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 .product-head .price { font-size: 22px; line-height: 1.15; }
 .product-size { margin: -8px 0 -4px; align-items: center; }
@@ -161,7 +161,8 @@ button:focus-visible, .map-stop:focus-visible { outline: 3px solid var(--accent)
 body:not([data-mode="intro"]) .intro,
 body[data-mode="intro"] .toolbar,
 body:not([data-mode="store"]) #stop-panel,
-body:not([data-mode="product"]) #product-panel { display: none; }
+body:not([data-mode="product"]) #product-panel,
+body:not([data-mode="video"]) #video-panel { display: none; }
 
 /* Map and cart */
 .sheet {

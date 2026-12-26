@@ -3,7 +3,7 @@
  */
 import { PRODUCTS, modelUrl, formatPrice } from './catalog.js';
 import {
-  BOUNDS, WALL_HEIGHT, PATH, WALLS, PANELS, RUGS, PLACEMENTS, DECOR, PRINTS, SIGNS, DIRECTIONS, COUNTER,
+  BOUNDS, WALL_HEIGHT, PATH, WALLS, PANELS, RUGS, PLACEMENTS, DECOR, PRINTS, SIGNS, DIRECTIONS, COUNTER, SCREEN,
 } from './store-layout.js';
 
 const { THREE } = AFRAME;
@@ -216,6 +216,30 @@ function buildPrints(root) {
   });
 }
 
+/** Screen with a picture of the 360° video. The label is at the top, where the price tag in front does not cover it. */
+function buildScreen(root) {
+  const { x, y, z, w, h } = SCREEN;
+  const map = drawTexture(1024, 576, () => {});
+  const picture = new Image();
+  picture.onload = () => {
+    const ctx = map.image.getContext('2d');
+    ctx.drawImage(picture, 0, 82);
+    ctx.fillStyle = INK; // solid, so the text can be read on top of any picture
+    ctx.fillRect(0, 0, 1024, 164);
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.moveTo(180, 34); ctx.lineTo(180, 130); ctx.lineTo(264, 82); ctx.fill();
+    ctx.font = `700 116px ${FONT}`;
+    ctx.fillText('360° video', 300, 123);
+    map.needsUpdate = true;
+  };
+  picture.src = 'assets/video/waterfall-screen.jpg';
+  addMesh(root, 'mesh', new THREE.BoxGeometry(w + 0.06, h + 0.06, 0.05), new THREE.MeshStandardMaterial({ color: '#15191a', roughness: 0.4 }), { cast: true })
+    .position.set(x, y, z);
+  const screen = addMesh(root, 'mesh', new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, toneMapped: false }), { receive: false, className: 'tappable' });
+  screen.position.set(x, y, z + 0.027);
+  screen.el.dataset.video = 'true';
+}
+
 function buildCounter(root) {
   const { x, z, w, d, h } = COUNTER;
   const body = new THREE.MeshStandardMaterial({ color: '#c9a67c', roughness: 0.7 });
@@ -286,5 +310,6 @@ export function buildStore(root) {
   buildPrints(root);
   buildDirections(root);
   buildCounter(root);
+  buildScreen(root);
   return buildFurniture(root);
 }

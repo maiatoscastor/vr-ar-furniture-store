@@ -30,7 +30,7 @@ export const STOPS = [
   { name: 'Sideboard', zone: 'Living room', at: [2, 7.1], look: [2, 3], products: ['modern_wooden_cabinet'] },
   { name: 'Dining table', zone: 'Dining room', at: [2.8, 2.1], look: [2.8, -2], products: ['round_wooden_table_01', 'dining_chair_02'] },
   { name: 'Shelf with drawers', zone: 'Dining room', at: [-1.6, 2.1], look: [-1.6, -2], products: ['drawer_cabinet'] },
-  { name: 'Lounge chair', zone: 'Office', at: [-4.9, -3.4], look: [-4.7, -7], products: ['mid_century_lounge_chair'] },
+  { name: 'Lounge chair', zone: 'Office', at: [-4.9, -2.8], look: [-4.7, -7], products: ['mid_century_lounge_chair'], video: true },
   { name: 'Desk', zone: 'Office', at: [-2.2, -3.6], look: [-2.2, -7], products: ['metal_office_desk'] },
   { name: 'Cube shelf', zone: 'Office', at: [0.5, -3.6], look: [0.5, -7], products: ['wooden_display_shelves_01'] },
   { name: 'Checkout', zone: 'Checkout', at: [4.3, -3.6], look: [4.3, -7], products: [], checkout: true },
@@ -97,7 +97,7 @@ export const DECOR = [
   // Lamps hang from the ceiling (the top of the model is at y = 1.17).
   { id: 'modern_ceiling_lamp_01', x: -5.2, y: 1.93, z: 4.1 },
   { id: 'modern_ceiling_lamp_01', x: 4.9, y: 1.93, z: -1.3 },
-  { id: 'modern_ceiling_lamp_01', x: -4.7, y: 1.93, z: -6.5 },
+  { id: 'modern_ceiling_lamp_01', x: -5.65, y: 1.93, z: -7.6 },
 ];
 
 /** Framed prints on the walls, drawn in code (see drawPrint in store.js). */
@@ -123,5 +123,8 @@ export const DIRECTIONS = [
   { text: 'Office', number: 3, arrow: 'left', x: -5.93, z: 2.1, yaw: 90, color: '#5f707e' },
   { text: 'Checkout', number: 4, arrow: 'left', x: 5.93, z: -4.2, yaw: -90, color: '#30403c' },
 ];
+
+/** Screen on the wall, above the lounge chair and its price tag. It opens the 360° video. */
+export const SCREEN = { x: -4.6, y: 2.08, z: -8.17, w: 1.7, h: 0.956 };
 
 export const COUNTER = { x: 4.3, z: -6.6, w: 2.2, d: 0.7, h: 0.95 };

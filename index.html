@@ -39,6 +39,15 @@
       <a-entity light="type: directional; intensity: 0.9; color: #fff6ea" position="1 4 2"></a-entity>
     </a-entity>
 
+    <!-- 360° video: a break in the forest. The photo is shown until the video is ready. -->
+    <a-assets>
+      <video id="waterfall" src="assets/video/waterfall.mp4" muted loop playsinline preload="none"></video>
+    </a-assets>
+    <a-entity id="forest" visible="false">
+      <a-sky id="forest-photo" radius="41" rotation="0 -78 0" material="toneMapped: false"></a-sky>
+      <a-videosphere id="forest-video" src="#waterfall" radius="40" rotation="0 -78 0" material="toneMapped: false" visible="false"></a-videosphere>
+    </a-entity>
+
     <!-- The customer. The rig walks along the route, the camera looks around. -->
     <a-entity id="rig" path-walker>
       <a-entity id="camera" camera="near: 0.05; far: 100" position="0 1.6 0"
@@ -94,6 +103,18 @@
       <div class="walk">
         <button id="close-product" class="button">Back to store</button>
         <button id="add-to-cart" class="button">Add to cart</button>
+      </div>
+    </section>
+
+    <!-- 360° video -->
+    <section class="panel" id="video-panel" aria-label="360° video">
+      <div>
+        <h2>Forest waterfall</h2>
+        <p class="muted">360° video by Bernard Ladenthin, CC BY 4.0</p>
+      </div>
+      <div class="walk">
+        <button id="close-video" class="button">Back to store</button>
+        <button id="play-video" class="button primary">Pause</button>
       </div>
     </section>
   </div>

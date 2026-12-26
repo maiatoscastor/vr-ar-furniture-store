@@ -3,6 +3,7 @@
  *
  * - quiet piano music in the whole store
  * - a wall clock in the dining room, louder as the customer gets closer
+ * - water in the 360° video, heard from where the waterfall is
  * - footsteps while walking, and short signals that confirm an action
  */
 import { DECOR } from './store-layout.js';
@@ -24,6 +25,7 @@ const SIGNALS = {
 
 let holder = null;
 let clock = null;
+let water = null;
 let on = true;
 let quiet = false; // true while the microphone is listening
 let walking = null;
@@ -60,9 +62,26 @@ export function setSound(isOn) {
   if (on && scene.audioListener) scene.audioListener.context.resume();
 }
 
-/** The clock hangs in the store, so it is not heard in the 360° rooms. */
-export function setInStore(isInStore) {
-  if (clock) clock.setAttribute('sound', 'volume', isInStore ? 1.6 : 0);
+/**
+ * What is heard depends on where the customer is.
+ * @param {'store' | 'product' | 'video'} place the clock hangs in the store; in the video there is only water
+ */
+export function setPlace(place) {
+  if (!holder) return;
+  clock.setAttribute('sound', 'volume', place === 'store' ? 1.6 : 0);
+  holder.setAttribute('sound__music', 'volume', place === 'video' ? 0 : 0.45);
+}
+
+/** Water, for as long as the video plays. It is loaded the first time. The position is the one of the waterfall. */
+export function setWater(isPlaying) {
+  if (!holder || (!water && !isPlaying)) return;
+  if (!water) {
+    water = document.createElement('a-entity');
+    water.setAttribute('position', '0 1.6 -5');
+    water.setAttribute('sound', { src: url('waterfall.wav'), loop: true, autoplay: true, volume: 0, refDistance: 5 });
+    document.getElementById('forest').appendChild(water);
+  }
+  water.setAttribute('sound', 'volume', isPlaying ? 1.8 : 0);
 }
 
 /** Turns everything down while the customer speaks, so the microphone hears the voice and not the music. */

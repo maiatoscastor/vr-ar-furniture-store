@@ -1,25 +1,27 @@
 /**
  * Connects the 3D store with the buttons and panels on the page.
  *
- * The page has three modes (data-mode on <body>):
+ * The page has four modes (data-mode on <body>):
  *   intro   start screen over the entrance of the store
  *   store   walking along the route
  *   product one product in a 360° room, ready to open in AR
+ *   video   standing inside the 360° video
  */
 import './components.js';
 import { makeEnvironment } from './components.js';
 import { PRODUCTS, ROOMS, modelUrl, formatPrice, formatSize } from './catalog.js';
-import { STOPS, PATH, WALLS, BOUNDS } from './store-layout.js';
+import { STOPS, PATH, WALLS, BOUNDS, SCREEN } from './store-layout.js';
 import { buildStore } from './store.js';
 import { arMode, openInAr, onArMissing } from './ar.js';
 import { Voice } from './voice.js';
 import { HELP, understand, suggestions } from './commands.js';
-import { startSounds, setSound, setQuiet, setInStore, setWalking, play } from './sounds.js';
+import { startSounds, setSound, setQuiet, setPlace, setWater, setWalking, play } from './sounds.js';
 import { cartLines, cartCount, cartTotal, changeQuantity, emptyCart, onCartChange } from './cart.js';
 
 const { THREE } = AFRAME;
 const $ = (id) => document.getElementById(id);
 const scene = document.querySelector('a-scene');
+const film = $('waterfall'); // the <video> of the 360° video
 
 let stopIndex = 0;
 let currentProduct = null;
@@ -85,6 +87,41 @@ function addToCart(id) {
   toast(`${PRODUCTS[id].name} added to cart`, { label: 'Undo', run: () => changeQuantity(id, -1) });
 }
 
+/* ---------- Store, product or video ---------- */
+
+const place = () => document.body.dataset.mode;
+
+/** Shows one of the three places and hides the other two. */
+function showPlace(name) {
+  document.body.dataset.mode = name;
+  $('store').object3D.visible = name === 'store';
+  $('room').object3D.visible = name === 'product';
+  $('forest').object3D.visible = name === 'video';
+  if (name !== 'product') currentProduct = null;
+  if (name !== 'video') film.pause();
+  hint('');
+  setWalking(false);
+  setPlace(name);
+}
+
+/** Puts the customer in the middle of a room or video, facing the front wherever the phone points. */
+function standInTheMiddle() {
+  const cameraYaw = new THREE.Euler().setFromQuaternion($('camera').object3D.quaternion, 'YXZ').y;
+  walker().stop();
+  $('rig').object3D.position.set(0, 0, 0);
+  $('rig').object3D.rotation.y = -cameraYaw;
+}
+
+/** Leaves the product or the video. The customer is again where they were in the store. */
+function backToStore() {
+  showPlace('store');
+  scene.object3D.environment = storeEnvironment;
+  scene.object3D.environmentIntensity = 1;
+  walker().goTo(STOPS[stopIndex], true);
+  showStop();
+  fitCamera();
+}
+
 /* ---------- Walking through the store ---------- */
 
 const walker = () => $('rig').components['path-walker'];
@@ -98,6 +135,11 @@ function showStop() {
     html('span', { class: 'product-row-name' }, PRODUCTS[id].name, html('span', { class: 'muted' }, 'See it at home with AR')),
     html('span', { class: 'price' }, formatPrice(PRODUCTS[id].price)),
     html('span', { class: 'view' }, 'View in 3D'))));
+  if (stop.video) {
+    $('stop-products').append(html('button', { class: 'product-row', onclick: openVideo },
+      html('span', { class: 'product-row-name' }, 'Forest waterfall', html('span', { class: 'muted' }, '360° video with sound')),
+      html('span', { class: 'view' }, 'Step inside')));
+  }
   if (stop.checkout) $('stop-products').append(html('p', { class: 'muted' }, cartCount() ? `Your cart: ${cartSummary()}` : 'Your cart is empty.'));
 
   $('previous').disabled = stopIndex === 0;
@@ -105,11 +147,12 @@ function showStop() {
 }
 
 async function goToStop(index) {
-  if (currentProduct) closeProduct();
+  if (place() !== 'store') backToStore();
   const from = stopIndex;
   stopIndex = index;
   showStop();
   drawMap();
+  fitCamera(); // the furniture of each stop has a different height
   if (from === index) { walker().face(STOPS[index].look); return; }
 
   $('zone').textContent = `Walking to ${STOPS[index].name}…`;
@@ -122,8 +165,11 @@ async function goToStop(index) {
 
 /** Taps on furniture: walk there first if it is far away, otherwise open it. */
 function onTap(target) {
-  const { product, checkout } = target.dataset;
-  if (checkout) {
+  const { product, checkout, video } = target.dataset;
+  if (video) {
+    if (STOPS[stopIndex].video) openVideo();
+    else goToStop(STOPS.findIndex((stop) => stop.video));
+  } else if (checkout) {
     if (STOPS[stopIndex].checkout) openCart();
     else goToStop(STOPS.findIndex((stop) => stop.checkout));
   } else if (product) {
@@ -135,20 +181,16 @@ function onTap(target) {
 /* ---------- Product in a 360° room ---------- */
 
 function openProduct(id) {
+  showPlace('product');
   currentProduct = id;
   const product = PRODUCTS[id];
   const [w, d] = product.size.map((cm) => cm / 100);
-  document.body.dataset.mode = 'product';
   $('product-name').textContent = product.name;
   $('product-price').textContent = formatPrice(product.price);
   $('product-size').textContent = formatSize(product.size);
   showArNote(AR_NOTE);
   hint('Drag the furniture to turn it');
-  setWalking(false);
-  setInStore(false);
 
-  $('store').object3D.visible = false;
-  $('room').object3D.visible = true;
   $('room-model').setAttribute('rotation', { x: 0, y: product.yaw, z: 0 });
   $('room-model').setAttribute('store-model', { src: modelUrl(id) });
 
@@ -157,11 +199,7 @@ function openProduct(id) {
   holder.setAttribute('contact-shadow', { width: w, depth: d, opacity: 0.6 });
   if (sizeShown) showSize(true); // measurements of this product instead of the last one
 
-  const rig = $('rig').object3D;
-  const cameraYaw = new THREE.Euler().setFromQuaternion($('camera').object3D.quaternion, 'YXZ').y;
-  walker().stop();
-  rig.position.set(0, 0, 0);
-  rig.rotation.y = -cameraYaw; // the product appears in front, wherever the phone points
+  standInTheMiddle();
   showRoom(currentRoom);
   fitCamera();
 }
@@ -207,22 +245,8 @@ function showRoom(key) {
   $('room-photo').setAttribute('room-photo', { src: photo, yaw: photoYaw });
 }
 
-function closeProduct() {
-  currentProduct = null;
-  document.body.dataset.mode = 'store';
-  hint('');
-  setInStore(true);
-  $('room').object3D.visible = false;
-  $('store').object3D.visible = true;
-  scene.object3D.environment = storeEnvironment;
-  scene.object3D.environmentIntensity = 1;
-  walker().goTo(STOPS[stopIndex], true);
-  showStop();
-  fitCamera();
-}
-
 $('room-photo').addEventListener('room-photo-loaded', ({ detail }) => {
-  if (document.body.dataset.mode !== 'product') return;
+  if (place() !== 'product') return;
   hint(productTurned ? '' : 'Drag the furniture to turn it');
   scene.object3D.environment = detail.environment;
   scene.object3D.environmentIntensity = 1.7;
@@ -236,6 +260,60 @@ $('room-photo').addEventListener('room-photo-error', () => {
     showRoom(key);
   } });
 });
+
+/* ---------- 360° video ---------- */
+
+const LOOK_AROUND = 'Look all around you';
+let lookedFrom = null; // where the customer looked when the video started, until they look around
+
+const cameraDirection = () => scene.camera.getWorldDirection(new THREE.Vector3());
+
+function openVideo() {
+  showPlace('video');
+  // A photo of the same place, so there is something to see while the video loads.
+  $('forest-photo').setAttribute('src', 'assets/video/waterfall-360.jpg');
+  standInTheMiddle();
+  fitCamera();
+  lookedFrom = null;
+  playVideo();
+}
+
+const showPlayButton = () => { $('play-video').textContent = film.paused ? 'Play' : 'Pause'; };
+
+async function playVideo() {
+  if (film.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) hint('Loading the video…');
+  try {
+    await film.play();
+  } catch (error) {
+    // The browser wants a tap first, for example after a voice command on a phone that saves battery.
+    if (error.name === 'NotAllowedError') hint('Tap Play to start the video');
+  }
+  showPlayButton();
+}
+
+film.addEventListener('playing', () => {
+  if (place() !== 'video') { film.pause(); return; } // the customer left while it was loading
+  $('forest-video').object3D.visible = true;
+  if (!lookedFrom) {
+    lookedFrom = cameraDirection();
+    hint(LOOK_AROUND);
+  } else if ($('hint').textContent !== LOOK_AROUND) hint('');
+});
+// The button and the sound follow the video, also when the browser itself stops it.
+['play', 'playing', 'pause'].forEach((name) => film.addEventListener(name, () => {
+  showPlayButton();
+  setWater(name === 'playing');
+}));
+film.addEventListener('error', () => {
+  if (place() !== 'video') return;
+  hint('');
+  toast('The video could not be loaded. Check your connection.', { label: 'Try again', run: () => { film.load(); playVideo(); } });
+});
+
+/** The tip disappears once the customer has looked around. */
+function checkLookedAround() {
+  if ($('hint').textContent === LOOK_AROUND && cameraDirection().angleTo(lookedFrom) > THREE.MathUtils.degToRad(40)) hint('');
+}
 
 /* ---------- Touch and mouse on the 3D scene ---------- */
 
@@ -259,20 +337,20 @@ function pick(event) {
   const [hit] = raycaster.intersectObjects(objects, true);
   let object = hit && hit.object;
   while (object && !object.el) object = object.parent;
-  const { product, checkout } = object ? object.el.dataset : {};
-  return product || checkout ? object.el : null;
+  const { product, checkout, video } = object ? object.el.dataset : {};
+  return product || checkout || video ? object.el : null;
 }
 
 /**
  * Store: a tap picks furniture, a drag looks around.
  * Product: dragging the furniture turns it, dragging anywhere else looks around.
+ * Video: a drag looks around.
  */
 function setUpPointer(canvas) {
-  const mode = () => document.body.dataset.mode;
   // Capture phase: this has to run before the look-controls of A-Frame.
   canvas.addEventListener('pointerdown', (event) => {
     Object.assign(pointer, { down: true, moved: false, turning: false, x: event.clientX, y: event.clientY });
-    if (mode() !== 'product') return;
+    if (place() !== 'product') return;
     aim(event);
     // Test against the bounding box: thin legs would be hard to grab with a finger.
     pointer.turning = raycaster.ray.intersectsBox(new THREE.Box3().setFromObject($('room-model').object3D));
@@ -281,7 +359,7 @@ function setUpPointer(canvas) {
 
   window.addEventListener('pointermove', (event) => {
     if (!pointer.down) {
-      if (event.pointerType === 'mouse' && event.target === canvas) canvas.style.cursor = mode() === 'store' && pick(event) ? 'pointer' : '';
+      if (event.pointerType === 'mouse' && event.target === canvas) canvas.style.cursor = place() === 'store' && pick(event) ? 'pointer' : '';
       return;
     }
     if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 8) pointer.moved = true;
@@ -297,7 +375,7 @@ function setUpPointer(canvas) {
     if (pointer.turning) {
       pointer.turning = false;
       $('camera').setAttribute('look-controls', { touchEnabled: true, mouseEnabled: true });
-    } else if (event.type === 'pointerup' && !pointer.moved && mode() === 'store') {
+    } else if (event.type === 'pointerup' && !pointer.moved && place() === 'store') {
       const target = pick(event);
       if (target) onTap(target);
     }
@@ -441,7 +519,11 @@ const target = () => (currentProduct ? [0, $('room-product').object3D.position.z
 
 /** When the customer has looked away, a button on the side of the furniture brings it back. */
 function checkView() {
-  const mode = document.body.dataset.mode;
+  if (place() === 'video') { // here the customer is meant to look away
+    $('find').hidden = true;
+    checkLookedAround();
+    return;
+  }
   const rig = $('rig').object3D;
   const [x, z] = target();
   const direction = new THREE.Vector3();
@@ -450,7 +532,7 @@ function checkView() {
   const furniture = Math.atan2(x - rig.position.x, z - rig.position.z);
   const angle = Math.atan2(Math.sin(furniture - looking), Math.cos(furniture - looking)); // positive: to the left
   const { move, turning } = walker();
-  const lost = mode !== 'intro' && !move && !turning && Math.abs(angle) > THREE.MathUtils.degToRad(48);
+  const lost = !move && !turning && Math.abs(angle) > THREE.MathUtils.degToRad(48);
   $('find').hidden = !lost;
   if (!lost) return;
   const name = currentProduct ? PRODUCTS[currentProduct].name : STOPS[stopIndex].name;
@@ -488,7 +570,7 @@ function voiceBar(title, detail = '', { choices = [], progress = null } = {}) {
 }
 
 function showListening() {
-  const examples = suggestions(currentProduct ? 'product' : 'store', STOPS[stopIndex].products);
+  const examples = suggestions(place(), STOPS[stopIndex]);
   voiceBar('Listening', `Say ${examples.map((phrase) => `“${phrase}”`).join(' or ')}`);
 }
 
@@ -548,6 +630,7 @@ voice.addEventListener('heard', ({ detail: { text } }) => {
 function run({ action, value }) {
   const needsProduct = ['add-to-cart', 'ar', 'size', 'turn', 'room'].includes(action);
   if (needsProduct && !currentProduct) return { problem: 'Open a piece of furniture first.' };
+  if (['pause', 'play'].includes(action) && place() !== 'video') return { problem: 'Say “watch the video” first.' };
   const sheet = openedSheet();
   if (!['close', 'back', 'sound-on', 'sound-off', 'stop-listening'].includes(action)) closeSheets();
   const walkTo = (index) => {
@@ -563,13 +646,13 @@ function run({ action, value }) {
     case 'back':
     case 'close':
       if (sheet) sheet.close();
-      else if (currentProduct) closeProduct();
+      else if (place() !== 'store') backToStore();
       else if (action === 'close') return { problem: 'There is nothing to close.' };
       else if (stopIndex === 0) return { problem: 'This is the first stop.' };
       else return walkTo(stopIndex - 1);
       return { done: sheet ? 'Closed' : 'Back in the store' };
     case 'back-to-store':
-      if (currentProduct) closeProduct();
+      if (place() !== 'store') backToStore();
       return { done: 'Back in the store' };
     case 'open':
       stopIndex = STOPS.findIndex((stop) => stop.products.includes(value));
@@ -577,6 +660,20 @@ function run({ action, value }) {
       drawMap();
       openProduct(value);
       return { done: `${PRODUCTS[value].name} is open` };
+    case 'video':
+      if (place() !== 'video') {
+        stopIndex = STOPS.findIndex((stop) => stop.video);
+        showStop();
+        drawMap();
+        openVideo();
+      } else playVideo();
+      return { done: 'You are in the forest' };
+    case 'pause':
+      film.pause();
+      return { done: 'Paused' };
+    case 'play':
+      playVideo();
+      return { done: 'Playing' };
     case 'go-to': return walkTo(STOPS.findIndex((stop) => stop.zone === value));
     case 'add-to-cart':
       addToCart(currentProduct);
@@ -607,6 +704,15 @@ function run({ action, value }) {
 
 // The microphone is never left on when the customer leaves the page.
 document.addEventListener('visibilitychange', () => { if (document.hidden) voice.stop(); });
+
+// The video waits while the page is hidden.
+let resumeVideo = false;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    resumeVideo = !film.paused;
+    film.pause();
+  } else if (resumeVideo) playVideo();
+});
 
 /* ---------- Start ---------- */
 
@@ -675,6 +781,16 @@ function fitCamera() {
     ? atan((Math.max(...products.map((id) => PRODUCTS[id].size[2])) / 100 - EYES) / Math.hypot(look[0] - at[0], look[1] - at[1]))
     : null;
   let label = 66;
+  if (STOPS[stopIndex].video) { // the screen is higher than the furniture
+    top = atan((SCREEN.y + SCREEN.h / 2 - EYES) / (at[1] - SCREEN.z));
+    label = 0;
+  }
+
+  if (place() === 'video') { // a wider view, with the horizon in the middle of the free part
+    camera.fov = height > width ? 88 : 68;
+    camera.setViewOffset(width, height, -area.left / 2, (height - area.top - area.bottom) / 2, width, height);
+    return;
+  }
 
   if (currentProduct) {
     // Step back until the whole product fits. If the room is too small for that, widen the view.
@@ -711,7 +827,7 @@ async function start() {
   new THREE.TextureLoader().load(ROOMS.loft.photo, (texture) => {
     storeEnvironment = makeEnvironment(renderer, texture);
     texture.dispose();
-    if (document.body.dataset.mode !== 'product') scene.object3D.environment = storeEnvironment;
+    if (place() !== 'product') scene.object3D.environment = storeEnvironment;
   });
 
   lookDown();
@@ -761,7 +877,9 @@ $('previous').addEventListener('click', () => goToStop(stopIndex - 1));
 $('next').addEventListener('click', () => (STOPS[stopIndex].checkout ? openCart() : goToStop(stopIndex + 1)));
 $('open-map').addEventListener('click', () => openSheet('map-dialog'));
 $('open-cart').addEventListener('click', openCart);
-$('close-product').addEventListener('click', closeProduct);
+$('close-product').addEventListener('click', backToStore);
+$('close-video').addEventListener('click', backToStore);
+$('play-video').addEventListener('click', () => (film.paused ? playVideo() : film.pause()));
 $('add-to-cart').addEventListener('click', () => addToCart(currentProduct));
 $('toggle-size').addEventListener('click', () => showSize(!sizeShown));
 $('view-ar').addEventListener('click', () => viewInAr());

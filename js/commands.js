@@ -27,6 +27,7 @@ export const PHRASES = [
   ...names.flatMap((name) => [`open ${name}`, `open the ${name}`]),
   'add to cart', 'see it in my home', 'show size', 'turn left', 'turn right',
   'loft', 'empty room', 'studio',
+  'watch the video', 'open the waterfall', 'pause', 'play',
   'go to living room', 'go to dining room', 'go to office', 'go to checkout',
   'open map', 'open the map', 'open cart', 'open the cart',
   'sound off', 'sound on', 'stop listening',
@@ -36,6 +37,7 @@ export const PHRASES = [
 export const HELP = [
   ['Walk', ['next', 'go back', 'go to the office']],
   ['Furniture', ['open the sofa', 'turn left', 'show size', 'studio', 'back to store']],
+  ['360° video', ['watch the video', 'pause', 'play', 'back to store']],
   ['Buy', ['see it in my home', 'add to cart', 'open the cart']],
   ['Anywhere', ['open the map', 'sound off', 'close', 'help', 'stop listening']],
 ];
@@ -80,6 +82,7 @@ export function understand(text) {
       .find(([word]) => heard.has(word));
     return place ? { action: 'go-to', value: place[1] } : null;
   }
+  if (has('watch') || has('video') || has('waterfall')) return { action: 'video' };
   if (has('open')) {
     if (has('map')) return { action: 'map' };
     if (has('cart')) return { action: 'cart' };
@@ -96,6 +99,8 @@ export function understand(text) {
   if (words.length > 2 || words.includes('[unk]')) return null;
   if (has('next')) return { action: 'next' };
   if (has('close')) return { action: 'close' };
+  if (has('pause')) return { action: 'pause' };
+  if (has('play')) return { action: 'play' };
   if (has('help')) return { action: 'help' };
   if (has('loft')) return { action: 'room', value: 'loft' };
   if (has('studio')) return { action: 'room', value: 'studio' };
@@ -103,8 +108,10 @@ export function understand(text) {
 }
 
 /** Examples for the moment, shown while the store is listening. */
-export function suggestions(mode, products = []) {
-  if (mode === 'product') return ['turn left', 'add to cart'];
+export function suggestions(place, { products, video }) {
+  if (place === 'product') return ['turn left', 'add to cart'];
+  if (place === 'video') return ['pause', 'back to store'];
+  if (video) return ['next', 'watch the video'];
   return products.length ? ['next', `open the ${SPOKEN_NAMES[products[0]]}`] : ['next', 'open the map'];
 }
 
