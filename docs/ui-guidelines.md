@@ -8,15 +8,15 @@ Source: [10 Usability Heuristics Applied to Virtual Reality](https://www.nngroup
 
 | Heuristic | In the store |
 |---|---|
-| 1. Visibility of system status | "Walking to Armchair…", "Stop 3 of 10" and a progress line. Loading messages for the store, the rooms and the voice model. The voice bar shows that it is listening, what it heard and what it did. |
+| 1. Visibility of system status | "Walking to Armchair…", "Stop 3 of 10" and a progress line. Loading messages for the store, the rooms, the video and the voice model. The voice bar shows that it is listening, what it heard and what it did. |
 | 2. Match with the real world | A store with rooms, hanging signs, price tags, arrows on the floor and a checkout. Footsteps, and a clock that gets louder as you come closer. |
-| 3. User control and freedom | "Go back", "Back to store", "Close" and "Not now" are always visible. "Undo" after adding or removing a product. The customer can look around while walking. |
+| 3. User control and freedom | "Go back", "Back to store", "Close" and "Not now" are always visible. "Undo" after adding or removing a product. "Pause" in the 360° video. The customer can look around while walking. |
 | 4. Consistency and standards | The same five tools in the same place in the store and in the product view. One colour for the main action. The voice commands are the words on the buttons. |
 | 5. Error prevention | Short steps before the camera opens for the first time. The size of the product is always visible and can be drawn around it. When a spoken name fits two products, the store asks which one. |
 | 6. Recognition rather than recall | Every icon has a label. The voice bar suggests what to say now. The map shows where you are. |
 | 7. Flexibility and efficiency | Touch, phone movement or voice for the same actions. The map goes straight to any stop. The AR steps are only shown the first time. |
 | 8. Aesthetic and minimalist design | Only the controls of the moment are shown. Messages stay at the top or the bottom, so the furniture is not covered. |
-| 9. Help with errors | Messages say what happened and what to do: microphone blocked, no microphone, download failed, room not loaded, command not understood. |
+| 9. Help with errors | Messages say what happened and what to do: microphone blocked, no microphone, download failed, room or video not loaded, command not understood. |
 | 10. Help and documentation | "Help" explains how to move, how AR works and all the voice commands. |
 
 ## AR
@@ -48,6 +48,7 @@ Its own instructions, such as moving the phone to find the floor, cannot be chan
 
 - The customer can choose between walking and jumping to the next stop. If the phone is set to reduce motion, the store always jumps.
 - A walk starts and stops smoothly and takes 6 seconds at most. The camera stays at the same height.
+- The camera of the 360° video does not move, so it does not cause motion sickness. The video starts in front of the waterfall, wherever the phone points.
 - Contrast of the text is at least 5.4:1 (WCAG AA asks for 4.5:1).
 - Buttons are at least 44 pixels high.
 - Sound has its own button and is never the only way to give information.
