@@ -13,6 +13,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     extensions_map = {
         **http.server.SimpleHTTPRequestHandler.extensions_map,
         ".usdz": "model/vnd.usdz+zip",
+        ".m4a": "audio/mp4",
+        ".wasm": "application/wasm",
         ".glb": "model/gltf-binary",
     }
 
