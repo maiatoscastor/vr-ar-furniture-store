@@ -27,7 +27,16 @@ Then open http://localhost:8123. The motion sensors of a phone only work over HT
 |---|---|
 | Motion sensors (gyroscope) | Look around the store and the 360° rooms |
 | Touch | Tap furniture, drag to turn it, walk with the buttons or the store map |
+| Voice | Walk, open and turn furniture, change the room, add to the cart. "Help" lists all the commands |
 | Camera | AR at real size, with the AR viewer of the phone |
+
+Voice works in every browser with a microphone. The recogniser (Vosk) runs on the device, so nothing that is
+said is sent to a server. Its English model is downloaded the first time that voice is turned on (28 MB).
+
+Sound: quiet music, a clock that is heard from its place in the dining room, footsteps, and short signals that
+confirm an action. An iPhone in silent mode does not play it.
+
+[docs/ui-guidelines.md](docs/ui-guidelines.md) lists the VR and AR interface guidelines and how the store follows them.
 
 Browsers on iPhone do not support AR through WebXR, so the store opens the AR viewer that the phone already has.
 It needs no printed marker.
@@ -46,7 +55,10 @@ It needs no printed marker.
 | `js/catalog.js` | Products, prices, sizes and 360° rooms |
 | `js/store-layout.js` | Floor plan: walls, route, stops and where everything stands |
 | `js/store.js` | Builds the 3D store from the floor plan |
-| `js/components.js` | A-Frame components: models, shadows, 360° photo, walking |
+| `js/components.js` | A-Frame components: models, price tags, measurements, shadows, 360° photo, walking |
+| `js/commands.js` | Voice commands: what can be said and what it means |
+| `js/voice.js`, `js/voice-worker.js`, `js/voice-capture.js` | Microphone and speech recognition |
+| `js/sounds.js` | Music, clock, footsteps and signals, with the A-Frame sound component |
 | `js/ar.js`, `js/cart.js` | AR view and shopping cart |
 | `js/app.js` | Connects the scene with the buttons and panels |
 | `tools/make_usdz.py` | Converts a `.glb` model into the `.usdz` file that iPhones need for AR |
@@ -55,4 +67,8 @@ It needs no printed marker.
 
 - 3D models, floor textures and 360° photos: [Poly Haven](https://polyhaven.com), CC0. The dining table was scaled to 76%.
 - [A-Frame](https://github.com/aframevr/aframe) and [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator), MIT licence.
+- Speech recognition: [Vosk](https://alphacephei.com/vosk/) through [vosk-browser](https://github.com/ccoreilly/vosk-browser), Apache License 2.0.
+  Model `vosk-model-small-en-us-0.15`, changed: the general language model was removed, because the store only listens for its own commands.
+- Music: Erik Satie, *Gymnopédie No. 1*, played by Robin Alciatore ([Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg)), public domain. Shortened.
+- Footsteps and coins: Kenney, [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects), CC0. The clock and the signals were generated for this project.
 - Products and prices are fictional.
