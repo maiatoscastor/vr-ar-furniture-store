@@ -1,0 +1,52 @@
+# VR & AR Furniture Store
+
+A furniture store that runs in the browser. The customer walks along a route through a 3D store, opens any
+piece in a real 360° room, and then sees it at real size at home with the iPhone camera.
+
+Assignment for *Interaction and User Experience*, Master's in Informatics Engineering, ESTG-IPVC, 2026/2027.
+Built with [A-Frame](https://aframe.io) 1.8.
+
+## Use cases
+
+1. **Visit the store (VR).** Walk from room to room along the route, look around by moving the phone, and tap the furniture.
+2. **Try a piece in a real room (VR, 360° photo).** Turn it, and compare how it looks in three different rooms.
+3. **See it at home (AR).** Place the piece on the floor at real size and check that it fits.
+4. **Buy it.** Add it to the cart (also from inside AR) and finish a simulated payment.
+
+## Run it
+
+```bash
+python3 tools/serve.py
+```
+
+Then open http://localhost:8123. The motion sensors of a phone only work over HTTPS (or on localhost).
+
+## Interaction
+
+| Input | What it does |
+|---|---|
+| Motion sensors (gyroscope) | Look around the store and the 360° rooms |
+| Touch | Tap furniture, drag to turn it, walk with the buttons or the store map |
+| Camera | AR at real size, with AR Quick Look on iPhone and iPad |
+
+Safari on iPhone does not support AR through WebXR, so the AR view uses AR Quick Look, which is part of iOS.
+It needs no printed marker.
+
+## Code
+
+| Path | Content |
+|---|---|
+| `index.html`, `css/` | Page, panels and 3D scene |
+| `js/catalog.js` | Products, prices, sizes and 360° rooms |
+| `js/store-layout.js` | Floor plan: walls, route, stops and where everything stands |
+| `js/store.js` | Builds the 3D store from the floor plan |
+| `js/components.js` | A-Frame components: models, shadows, 360° photo, walking |
+| `js/ar.js`, `js/cart.js` | AR view and shopping cart |
+| `js/app.js` | Connects the scene with the buttons and panels |
+| `tools/make_usdz.py` | Converts a `.glb` model into the `.usdz` file that iPhones need for AR |
+
+## Credits
+
+- 3D models, floor textures and 360° photos: [Poly Haven](https://polyhaven.com), CC0. The dining table was scaled to 76%.
+- [A-Frame](https://github.com/aframevr/aframe), MIT licence.
+- Products and prices are fictional.
