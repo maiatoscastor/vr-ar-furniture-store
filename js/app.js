@@ -32,7 +32,7 @@ const voice = new Voice();
 
 /** Choices of the customer that are kept for the next visit. */
 const SETTINGS = 'furniture-store-settings';
-const settings = { sound: true, movement: 'walk', arSeen: false };
+const settings = { sound: true, moveBy: null, arSeen: false }; // moveBy: 'walk', 'jump', or null when not chosen yet
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS))); } catch { /* first visit or private window */ }
 function saveSettings(changes) {
   Object.assign(settings, changes);
@@ -152,12 +152,14 @@ async function goToStop(index) {
   stopIndex = index;
   showStop();
   drawMap();
-  fitCamera(); // the furniture of each stop has a different height
   if (from === index) { walker().face(STOPS[index].look); return; }
 
   $('zone').textContent = `Walking to ${STOPS[index].name}…`;
-  setWalking(settings.movement === 'walk');
-  const arrived = await walker().goTo(STOPS[index]);
+  setWalking(movement() === 'walk');
+  explainJump();
+  const walk = walker().goTo(STOPS[index]);
+  fitCamera(); // the furniture of each stop has a different height
+  const arrived = await walk;
   if (!arrived) return; // another walk replaced this one
   setWalking(false);
   $('zone').textContent = STOPS[index].zone;
@@ -548,10 +550,30 @@ function switchSound(on) {
   $('sound').setAttribute('aria-pressed', on);
 }
 
-function chooseMovement(movement) {
-  saveSettings({ movement });
-  walker().jump = movement === 'jump';
-  document.querySelectorAll('[data-movement]').forEach((button) => button.setAttribute('aria-pressed', button.dataset.movement === movement));
+/** Phones have a setting for people who feel sick when the screen moves. It decides until the customer chooses. */
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const movement = () => settings.moveBy || (reducedMotion.matches ? 'jump' : 'walk');
+
+function applyMovement() {
+  walker().jump = movement() === 'jump';
+  document.querySelectorAll('[data-movement]').forEach((button) => button.setAttribute('aria-pressed', button.dataset.movement === movement()));
+}
+reducedMotion.addEventListener('change', applyMovement);
+
+function chooseMovement(moveBy) {
+  saveSettings({ moveBy });
+  applyMovement();
+}
+
+let jumpExplained = false;
+/** Says once why the store jumps when the customer did not ask for it, and offers to walk. */
+function explainJump() {
+  if (jumpExplained || settings.moveBy || !reducedMotion.matches) return;
+  jumpExplained = true;
+  toast('This device reduces motion, so you jump between stops.', { label: 'Walk', run: () => {
+    chooseMovement('walk');
+    toast('Now you walk between stops');
+  } });
 }
 
 /* ---------- Voice ---------- */
@@ -635,7 +657,7 @@ function run({ action, value }) {
   if (!['close', 'back', 'sound-on', 'sound-off', 'stop-listening'].includes(action)) closeSheets();
   const walkTo = (index) => {
     goToStop(index);
-    return { done: `${settings.movement === 'walk' ? 'Walking to' : 'Now at'} ${STOPS[index].name}` };
+    return { done: `${movement() === 'walk' ? 'Walking to' : 'Now at'} ${STOPS[index].name}` };
   };
 
   switch (action) {
@@ -763,17 +785,41 @@ function freeArea() {
   return area;
 }
 
+let view = null; // what the camera shows now: field of view, and how far the picture is moved
+let viewChange = 0;
+/** Changes the view at once, or little by little during a walk, so the picture does not jump. */
+function setView(next) {
+  const { camera } = scene;
+  const show = (now) => {
+    view = now;
+    camera.fov = now.fov;
+    camera.setViewOffset(window.innerWidth, window.innerHeight, now.x, now.y, window.innerWidth, window.innerHeight);
+  };
+  viewChange += 1;
+  if (!view || !walker().move) { show(next); return; }
+  const from = view;
+  const change = viewChange;
+  const begin = performance.now();
+  const step = (time) => {
+    if (change !== viewChange) return; // a newer change replaced this one
+    const t = THREE.MathUtils.clamp((time - begin) / 1200, 0, 1);
+    const mix = (key) => from[key] + (next[key] - from[key]) * t * t * (3 - 2 * t);
+    show({ fov: mix('fov'), x: mix('x'), y: mix('y') });
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 /** Chooses how much the camera sees and moves the picture, so the furniture fits in the free part of the screen. */
 function fitCamera() {
   const { innerWidth: width, innerHeight: height } = window;
-  const { camera } = scene;
-  if (!camera) return;
+  if (!scene.camera) return;
   const EYES = 1.6; // height of the camera, in metres
   const { atan, tan } = Math;
   const { degToRad, radToDeg, clamp } = THREE.MathUtils;
   const area = freeArea();
   const aspect = (area.right - area.left) / height;
-  camera.fov = height > width ? 70 : 55; // portrait screens need a taller view
+  let fov = height > width ? 70 : 55; // portrait screens need a taller view
   let floor = 2.6; // distance to the floor in front of the furniture of a stop
   const { at, look, products } = STOPS[stopIndex];
   // The highest thing that must stay visible: a product, or in the store also its price tag.
@@ -787,8 +833,7 @@ function fitCamera() {
   }
 
   if (place() === 'video') { // a wider view, with the horizon in the middle of the free part
-    camera.fov = height > width ? 88 : 68;
-    camera.setViewOffset(width, height, -area.left / 2, (height - area.top - area.bottom) / 2, width, height);
+    setView({ fov: height > width ? 88 : 68, x: -area.left / 2, y: (height - area.top - area.bottom) / 2 });
     return;
   }
 
@@ -796,21 +841,21 @@ function fitCamera() {
     // Step back until the whole product fits. If the room is too small for that, widen the view.
     const [w, d, h] = PRODUCTS[currentProduct].size.map((cm) => cm / 100);
     const half = sizeShown ? w / 2 + 0.3 : w * 0.55;
-    const distance = clamp(half / (tan(degToRad(camera.fov / 2)) * aspect) + d / 2, 2.9, 3.5);
+    const distance = clamp(half / (tan(degToRad(fov / 2)) * aspect) + d / 2, 2.9, 3.5);
     $('room-product').object3D.position.set(0, 0, -distance);
-    camera.fov = clamp(radToDeg(atan(half / (distance - d / 2) / aspect)) * 2, camera.fov, 88);
+    fov = clamp(radToDeg(atan(half / (distance - d / 2) / aspect)) * 2, fov, 88);
     floor = distance - d / 2 - (sizeShown ? 0.3 : 0);
     top = atan((h - EYES) / distance);
     label = 0;
   }
 
   // Move the picture up until the floor in front of the furniture is at the bottom of the free part…
-  const pixels = height / 2 / tan(degToRad(camera.fov / 2));
+  const pixels = height / 2 / tan(degToRad(fov / 2));
   const down = motionSensors ? 0 : LOOK_DOWN; // a phone with motion sensors is usually held level
   let up = height / 2 + tan(atan(EYES / floor) - down) * pixels - (area.bottom - 14);
   // …but keep the top of a tall product below the tools.
   if (top !== null) up = Math.min(up, height / 2 - tan(top + down) * pixels - label - area.top - 14);
-  camera.setViewOffset(width, height, -area.left / 2, Math.max(up, 0), width, height);
+  setView({ fov, x: -area.left / 2, y: Math.max(up, 0) });
 }
 
 async function start() {
@@ -839,7 +884,7 @@ async function start() {
   $('rooms').append(...Object.entries(ROOMS).map(([key, room]) => html('button', { class: 'chip', 'data-room': key, 'aria-pressed': 'false', onclick: () => showRoom(key) }, room.name)));
 
   switchSound(settings.sound);
-  chooseMovement(settings.movement);
+  applyMovement();
   $('voice-help').append(...HELP.flatMap(([group, phrases]) => [html('dt', {}, group), html('dd', {}, phrases.map((phrase) => `“${phrase}”`).join(', '))]));
   $('motion-note').hidden = !window.matchMedia('(pointer: coarse)').matches;
 

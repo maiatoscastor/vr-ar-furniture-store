@@ -225,8 +225,7 @@ AFRAME.registerComponent('path-walker', {
     this.distance = 0;
     this.targetYaw = 0;
     this.turning = false;
-    this.jump = false; // set by the customer: go straight to the next stop, without walking
-    this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.jump = false; // true: go straight to the next stop, without walking
   },
 
   /** @param {number[][]} path corner points [x, z] */
@@ -279,7 +278,7 @@ AFRAME.registerComponent('path-walker', {
     const length = Math.abs(to - from);
     const look = new THREE.Vector2(...stop.look);
 
-    if (instant || this.jump || this.reducedMotion.matches || length < 0.01) {
+    if (instant || this.jump || length < 0.01) {
       this.move = null;
       this.distance = to;
       this.place();
@@ -288,7 +287,7 @@ AFRAME.registerComponent('path-walker', {
       return Promise.resolve(true);
     }
     return new Promise((resolve) => {
-      const duration = Math.min(Math.max(length / 1.7, 1.1), 6) * 1000;
+      const duration = Math.min(Math.max(length / 1.3, 1.5), 6) * 1000; // about the speed of a person
       this.move = { from, to, length, look, duration, time: 0, resolve };
       this.turning = true;
     });
@@ -300,7 +299,7 @@ AFRAME.registerComponent('path-walker', {
     this.cameraYaw = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ').y;
     const { position, rotation } = this.el.object3D;
     this.targetYaw = this.yawTowards(new THREE.Vector2(position.x, position.z), new THREE.Vector2(x, z));
-    if (this.jump || this.reducedMotion.matches) rotation.y = this.targetYaw;
+    if (this.jump) rotation.y = this.targetYaw;
     else this.turning = true;
   },
 
