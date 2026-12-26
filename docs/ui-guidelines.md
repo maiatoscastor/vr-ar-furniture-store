@@ -46,7 +46,7 @@ Its own instructions, such as moving the phone to find the floor, cannot be chan
 
 ## Comfort and accessibility
 
-- The customer can choose between walking and jumping to the next stop. If the phone is set to reduce motion, the store always jumps.
+- The customer can choose between walking and jumping to the next stop. If the phone is set to reduce motion, the store jumps, says why and offers to walk. The choice of the customer always comes first.
 - A walk starts and stops smoothly and takes 6 seconds at most. The camera stays at the same height.
 - The camera of the 360° video does not move, so it does not cause motion sickness. The video starts in front of the waterfall, wherever the phone points.
 - Contrast of the text is at least 5.4:1 (WCAG AA asks for 4.5:1).
