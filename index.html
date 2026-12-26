@@ -48,57 +48,132 @@
   </a-scene>
 
   <!-- Start -->
-  <main id="intro" class="intro">
-    <h1>VR &amp; AR Furniture Store</h1>
-    <p>Walk through the store, open any piece in 3D, then see it at real size in your home.</p>
-    <button id="start" class="button primary" disabled>Loading the store…</button>
-    <p id="load-note" class="note" role="status"></p>
-  </main>
+  <div class="dock" id="dock">
+    <!-- Short messages, for example after adding a product to the cart -->
+    <div id="toast" class="toast" role="status" hidden><span id="toast-text"></span><button id="toast-action" hidden></button></div>
 
-  <!-- Top bar -->
-  <header class="topbar">
-    <p id="zone" class="zone" aria-live="polite"></p>
-    <button id="open-map" class="round" aria-label="Store map">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5V4l-6 2.5L9 4Zm0 0v13m6-10.5v13"/></svg>
+    <main id="intro" class="intro">
+      <h1>VR &amp; AR Furniture Store</h1>
+      <ul class="features">
+        <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V8m-5 5 5-5 5 5M5 3h14"/></svg> Walk through the store</li>
+        <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.8V20h13V9.8"/></svg> Try any piece in a 360° room</li>
+        <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8m8 0h2.5A1.5 1.5 0 0 1 20 5.5V8m0 8v2.5a1.5 1.5 0 0 1-1.5 1.5H16m-8 0H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="m12 7.5 4 2.2v4.6l-4 2.2-4-2.2V9.7l4-2.2Zm0 0v0m-4 2.2 4 2.3 4-2.3M12 12v4.5"/></svg> See it at real size in your home, in AR</li>
+      </ul>
+      <button id="start" class="button primary" disabled>Loading the store…</button>
+      <p id="motion-note" class="note" hidden>If your phone asks to use motion, allow it. Then you can look around by moving the phone.</p>
+      <p id="load-note" class="note" role="status"></p>
+    </main>
+
+    <!-- Walking through the store -->
+    <section class="panel" id="stop-panel" aria-label="Current stop">
+      <div class="place">
+        <p id="zone" class="zone" aria-live="polite"></p>
+        <p id="stop-count" class="muted"></p>
+        <div id="stop-progress" class="stop-progress" aria-hidden="true"></div>
+      </div>
+      <div id="stop-products" class="stop-products"></div>
+      <div class="walk">
+        <button id="previous" class="button">Go back</button>
+        <button id="next" class="button primary"></button>
+      </div>
+    </section>
+
+    <!-- One product in a 360° room -->
+    <section class="panel" id="product-panel" aria-label="Product">
+      <div class="product-head">
+        <h2 id="product-name"></h2>
+        <p id="product-price" class="price"></p>
+      </div>
+      <div class="product-size">
+        <p id="product-size" class="muted"></p>
+        <button id="toggle-size" class="link" aria-pressed="false">Show size</button>
+      </div>
+      <div class="rooms" id="rooms" role="group" aria-label="Room"></div>
+      <button id="view-ar" class="button primary wide"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8m8 0h2.5A1.5 1.5 0 0 1 20 5.5V8m0 8v2.5a1.5 1.5 0 0 1-1.5 1.5H16m-8 0H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="m12 7.5 4 2.2v4.6l-4 2.2-4-2.2V9.7l4-2.2Zm0 0v0m-4 2.2 4 2.3 4-2.3M12 12v4.5"/></svg> See it in your home</button>
+      <p id="ar-note" class="note" role="status">Opens the camera to place it on your floor.</p>
+      <div class="walk">
+        <button id="close-product" class="button">Back to store</button>
+        <button id="add-to-cart" class="button">Add to cart</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Tools, always in the same place -->
+  <header class="toolbar">
+    <button id="open-map" class="tool">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5V4l-6 2.5L9 4Zm0 0v13m6-10.5v13"/></svg>
+      <span>Map</span>
     </button>
-    <button id="open-cart" class="round" aria-label="Cart, empty">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.5l2 11.5h10.5L20.5 7.5H6.2"/><circle cx="9" cy="19.5" r="1.3"/><circle cx="16.5" cy="19.5" r="1.3"/></svg>
-      <span id="cart-count" class="count" hidden></span>
+    <button id="open-cart" class="tool">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.5l2 11.5h10.5L20.5 7.5H6.2"/><circle cx="9" cy="19.5" r="1.3"/><circle cx="16.5" cy="19.5" r="1.3"/></svg>
+      <span>Cart</span><span id="cart-count" class="count" hidden></span>
+    </button>
+    <button id="voice" class="tool" aria-pressed="false">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
+      <span>Voice</span>
+    </button>
+    <button id="sound" class="tool" aria-pressed="true">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z"/><path class="waves" d="M15.5 9a4 4 0 0 1 0 6m2.7-8.6a8 8 0 0 1 0 11.2"/><path class="muted-mark" d="m15.5 9.5 5 5m0-5-5 5"/></svg>
+      <span>Sound</span>
+    </button>
+    <button id="open-help" class="tool">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.5 2.6c-.8.4-1.1.9-1.1 1.8M12 16.8v.1"/></svg>
+      <span>Help</span>
     </button>
   </header>
 
-  <!-- Walking through the store -->
-  <section class="panel" id="stop-panel" aria-label="Current stop">
-    <div id="stop-products" class="stop-products"></div>
-    <div class="walk">
-      <button id="previous" class="button">Back</button>
-      <button id="next" class="button primary"></button>
-    </div>
-  </section>
-
-  <!-- One product in a 360° room -->
-  <section class="panel" id="product-panel" aria-label="Product">
-    <div class="product-head">
-      <div>
-        <h2 id="product-name"></h2>
-        <p id="product-size" class="muted"></p>
+  <!-- Under the tools, so it never covers the furniture -->
+  <div class="status" id="status">
+    <!-- What the voice control is doing -->
+    <div id="voice-bar" class="voice-bar" role="status" hidden>
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
+      <div class="voice-text">
+        <p id="voice-title"></p>
+        <p id="voice-detail"></p>
+        <progress id="voice-progress" max="1" hidden></progress>
+        <div id="voice-choices" class="voice-choices" hidden></div>
       </div>
-      <p id="product-price" class="price"></p>
     </div>
-    <div class="rooms" id="rooms" role="group" aria-label="Room"></div>
-    <button id="view-ar" class="button primary wide">See it in your home</button>
-    <p id="ar-note" class="note" role="status" hidden></p>
-    <div class="walk">
-      <button id="close-product" class="button">Back to store</button>
-      <button id="add-to-cart" class="button">Add to cart</button>
-    </div>
-  </section>
-  <p id="hint" class="hint" hidden>Drag the furniture to turn it</p>
+    <p id="hint" class="hint" role="status" hidden></p>
+  </div>
+  <!-- Shown when the furniture is out of view, on the side where it is -->
+  <button id="find" class="find" hidden></button>
 
   <!-- Store map -->
   <dialog id="map-dialog" class="sheet" aria-labelledby="map-title">
     <div class="sheet-head"><h2 id="map-title">Store map</h2><button class="button small" data-close>Close</button></div>
     <div id="map"></div>
+  </dialog>
+
+  <!-- Before the first AR view, and in the help -->
+  <dialog id="ar-dialog" class="sheet" aria-labelledby="ar-title">
+    <div class="sheet-head"><h2 id="ar-title">See it in your home</h2><button class="button small" data-close>Not now</button></div>
+    <ol class="steps">
+      <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M6 20v-5h12v5M8 15v-4h8v4"/><path d="M12 3v3M5.5 5.5l1.5 1.8M18.5 5.5 17 7.3"/></svg><p><strong>Find a bright spot with free floor</strong>Check there is nothing to trip over.</p></li>
+      <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2.5" width="8" height="13" rx="1.5"/><path d="M3 20.5h18M4.5 9 2.5 11l2 2m15-4 2 2-2 2"/></svg><p><strong>Point the phone at the floor</strong>Move it slowly from side to side until the furniture appears.</p></li>
+      <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg><p><strong>Drag to move it</strong>Twist with two fingers to turn it. The size is always the real one.</p></li>
+    </ol>
+    <button id="open-camera" class="button primary wide">Open camera</button>
+  </dialog>
+
+  <!-- Help and settings -->
+  <dialog id="help-dialog" class="sheet" aria-labelledby="help-title">
+    <div class="sheet-head"><h2 id="help-title">Help</h2><button class="button small" data-close>Close</button></div>
+    <ul class="steps">
+      <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3.5 9 2 12l1.5 3M20.5 9l1.5 3-1.5 3"/></svg><p><strong>Look around</strong>Move the phone, or swipe.</p></li>
+      <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V8m-5 5 5-5 5 5M5 3h14"/></svg><p><strong>Walk</strong>Tap Next, a piece of furniture, or a dot on the map.</p></li>
+      <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.8V20h13V9.8"/></svg><p><strong>Try a piece in a room</strong>Tap View in 3D, then drag the furniture to turn it.</p></li>
+      <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8m8 0h2.5A1.5 1.5 0 0 1 20 5.5V8m0 8v2.5a1.5 1.5 0 0 1-1.5 1.5H16m-8 0H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="m12 7.5 4 2.2v4.6l-4 2.2-4-2.2V9.7l4-2.2Zm0 0v0m-4 2.2 4 2.3 4-2.3M12 12v4.5"/></svg><p><strong>See it in your home</strong>The camera places it on your floor at real size.</p></li>
+    </ul>
+    <h3>Voice commands</h3>
+    <p class="muted">Tap Voice, then say one of these. Your voice stays on this device.</p>
+    <dl id="voice-help" class="voice-help"></dl>
+    <h3>Moving between stops</h3>
+    <div class="rooms" role="group" aria-label="Moving between stops">
+      <button class="chip" data-movement="walk">Walk there</button>
+      <button class="chip" data-movement="jump">Jump there</button>
+    </div>
+    <p class="note">Choose Jump if walking makes you dizzy.</p>
   </dialog>
 
   <!-- Computers have no AR: continue on the phone -->
@@ -115,6 +190,5 @@
     <div id="cart-content"></div>
   </dialog>
 
-  <p id="toast" class="toast" role="status" hidden></p>
 </body>
 </html>
