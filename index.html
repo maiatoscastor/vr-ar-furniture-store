@@ -101,6 +101,14 @@
     <div id="map"></div>
   </dialog>
 
+  <!-- Computers have no AR: continue on the phone -->
+  <dialog id="phone-dialog" class="sheet" aria-labelledby="phone-title">
+    <div class="sheet-head"><h2 id="phone-title">Continue on your phone</h2><button class="button small" data-close>Close</button></div>
+    <p>Scan the code with the phone camera to see this piece in your home.</p>
+    <img id="phone-code" class="phone-code" alt="QR code with the address of this product" hidden>
+    <p class="note phone-link"><a id="phone-link"></a></p>
+  </dialog>
+
   <!-- Cart and simulated payment -->
   <dialog id="cart-dialog" class="sheet" aria-labelledby="cart-title">
     <div class="sheet-head"><h2 id="cart-title">Your cart</h2><button class="button small" data-close>Close</button></div>

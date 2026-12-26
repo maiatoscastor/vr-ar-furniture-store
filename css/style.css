@@ -138,6 +138,9 @@ body[data-mode="product"] .topbar { justify-content: flex-end; }
 .map-stop circle { fill: var(--ink); }
 .map-stop .map-hit { fill: transparent; }
 .map-stop.here circle:last-child { fill: var(--accent); }
+.phone-code { display: block; width: min(240px, 70%); margin: 16px auto 8px; image-rendering: pixelated; }
+.phone-link { text-align: center; overflow-wrap: anywhere; }
+.phone-link a { color: inherit; }
 .lines { margin: 0; padding: 0; list-style: none; }
 .lines li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
 .line-name { display: grid; font-weight: 600; }

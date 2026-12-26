@@ -11,7 +11,7 @@ import { makeEnvironment } from './components.js';
 import { PRODUCTS, ROOMS, modelUrl, formatPrice, formatSize } from './catalog.js';
 import { STOPS, PATH, WALLS, BOUNDS } from './store-layout.js';
 import { buildStore } from './store.js';
-import { arSupported, openInAr } from './ar.js';
+import { arMode, openInAr, onArMissing } from './ar.js';
 import { cartLines, cartCount, cartTotal, changeQuantity, emptyCart, onCartChange } from './cart.js';
 
 const { THREE } = AFRAME;
@@ -211,14 +211,36 @@ function setUpPointer(canvas) {
   window.addEventListener('pointercancel', release);
 }
 
-function viewInAr() {
-  if (arSupported()) {
-    const id = currentProduct;
-    openInAr(id, () => addToCart(id));
-    return;
-  }
-  $('ar-note').textContent = 'This needs the camera of an iPhone or iPad. Open this page there, in Safari.';
+function showArNote(message) {
+  $('ar-note').textContent = message;
   $('ar-note').hidden = false;
+}
+
+function viewInAr() {
+  const id = currentProduct;
+  const mode = arMode();
+  if (mode === 'none') openOnPhone(id);
+  else if (mode === 'other-browser') showArNote('This browser cannot open the camera view. Open this page in Safari on iPhone, or in Chrome on Android.');
+  else openInAr(id, () => addToCart(id));
+}
+
+/** Computers have no AR: a QR code opens the same product on the phone. */
+async function openOnPhone(id) {
+  const address = new URL(window.location.pathname, window.location.origin);
+  address.searchParams.set('product', id);
+  $('phone-link').href = address.href;
+  $('phone-link').textContent = address.host + address.pathname;
+  $('phone-dialog').showModal();
+  try {
+    const { default: qrcode } = await import('../lib/qrcode.mjs');
+    const code = qrcode(0, 'M'); // 0: the smallest code that fits the address
+    code.addData(address.href);
+    code.make();
+    $('phone-code').src = code.createDataURL(8, 16);
+    $('phone-code').hidden = false;
+  } catch {
+    $('phone-code').hidden = true; // the address below still works
+  }
 }
 
 /* ---------- Store map ---------- */
@@ -302,13 +324,27 @@ function lookDown() {
 }
 
 /** iPhones only share the motion sensors after a tap and with permission. */
+/** From now on the phone itself decides where the customer looks. */
+function useMotionSensors() {
+  $('camera').components['look-controls'].pitchObject.rotation.x = 0;
+  motionSensors = true;
+}
+
 async function askForMotion() {
-  if (typeof DeviceOrientationEvent === 'undefined' || !DeviceOrientationEvent.requestPermission) return;
+  if (typeof DeviceOrientationEvent === 'undefined') return;
+  if (!DeviceOrientationEvent.requestPermission) {
+    // Android does not ask. Computers have the event too, but without values.
+    window.addEventListener('deviceorientation', ({ beta }) => {
+      if (beta === null) return;
+      useMotionSensors();
+      fitCamera();
+    }, { once: true });
+    return;
+  }
   try {
     if (await DeviceOrientationEvent.requestPermission() === 'granted') {
-      $('camera').components['look-controls'].pitchObject.rotation.x = 0;
+      useMotionSensors();
       scene.emit('deviceorientationpermissiongranted');
-      motionSensors = true;
     } else toast('Swipe to look around');
   } catch {
     toast('Swipe to look around');
@@ -383,7 +419,16 @@ $('start').addEventListener('click', async () => {
   $('start').disabled = true;
   await askForMotion();
   document.body.dataset.mode = 'store';
-  goToStop(1);
+  // The QR code on a computer brings the customer straight to one product.
+  const product = new URLSearchParams(window.location.search).get('product');
+  if (!Object.hasOwn(PRODUCTS, product ?? '')) {
+    goToStop(1);
+    return;
+  }
+  stopIndex = STOPS.findIndex((stop) => stop.products.includes(product));
+  showStop();
+  drawMap();
+  openProduct(product);
 });
 $('previous').addEventListener('click', () => goToStop(stopIndex - 1));
 $('next').addEventListener('click', () => (STOPS[stopIndex].checkout ? openCart() : goToStop(stopIndex + 1)));
@@ -392,6 +437,7 @@ $('open-cart').addEventListener('click', openCart);
 $('close-product').addEventListener('click', closeProduct);
 $('add-to-cart').addEventListener('click', () => addToCart(currentProduct));
 $('view-ar').addEventListener('click', viewInAr);
+onArMissing(() => showArNote('This phone has no AR viewer. Install or update the Google app and try again.'));
 onCartChange(drawCart);
 document.querySelectorAll('dialog').forEach((dialog) => dialog.addEventListener('click', (event) => {
   // Close with the button or by tapping outside the sheet.

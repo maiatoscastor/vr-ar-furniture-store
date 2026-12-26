@@ -27,10 +27,16 @@ Then open http://localhost:8123. The motion sensors of a phone only work over HT
 |---|---|
 | Motion sensors (gyroscope) | Look around the store and the 360° rooms |
 | Touch | Tap furniture, drag to turn it, walk with the buttons or the store map |
-| Camera | AR at real size, with AR Quick Look on iPhone and iPad |
+| Camera | AR at real size, with the AR viewer of the phone |
 
-Safari on iPhone does not support AR through WebXR, so the AR view uses AR Quick Look, which is part of iOS.
+Browsers on iPhone do not support AR through WebXR, so the store opens the AR viewer that the phone already has.
 It needs no printed marker.
+
+| Device | AR viewer |
+|---|---|
+| iPhone, iPad | AR Quick Look, part of iOS |
+| Android | Scene Viewer, part of the Google app |
+| Computer | None: a QR code opens the same product on the phone |
 
 ## Code
 
@@ -48,5 +54,5 @@ It needs no printed marker.
 ## Credits
 
 - 3D models, floor textures and 360° photos: [Poly Haven](https://polyhaven.com), CC0. The dining table was scaled to 76%.
-- [A-Frame](https://github.com/aframevr/aframe), MIT licence.
+- [A-Frame](https://github.com/aframevr/aframe) and [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator), MIT licence.
 - Products and prices are fictional.
